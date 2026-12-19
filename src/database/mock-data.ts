@@ -1,19 +1,18 @@
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import type { ConfigType } from '@nestjs/config';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import databaseConfig from '../config/database.config';
-import { Center, CenterDocument } from '../modules/center/schemas/center.schema';
-import { Course, CourseDocument } from '../modules/courses/schemas/course.schema';
+import type { Center } from '../modules/center/models/center.model';
+import type { Course } from '../modules/courses/models/course.model';
 
-export const DAT_SEED_CENTER = {
+const NOW = new Date().toISOString();
+
+export const INITIAL_CENTER: Center = {
   name: 'Trung tâm Đào tạo Lập trình DatTech Academy',
   address: '284 Lý Thường Kiệt, Phường 14, Quận 10, TP. Hồ Chí Minh',
   phone: '028 7300 4567',
   email: 'contact@dattech.edu.vn',
+  createdAt: NOW,
+  updatedAt: NOW,
 };
 
-export const DAT_SEED_COURSES = [
+export const INITIAL_COURSES: Course[] = [
   {
     id: 1,
     courseName: 'ReactJS Thực Chiến với TypeScript',
@@ -22,15 +21,19 @@ export const DAT_SEED_COURSES = [
     description:
       'Làm chủ React 19, TypeScript, TanStack Query và kiến trúc frontend hướng module.',
     status: true,
+    createdAt: NOW,
+    updatedAt: NOW,
   },
   {
     id: 2,
-    courseName: 'Backend NestJS & MongoDB từ Zero đến Hero',
+    courseName: 'Backend NestJS & REST API từ Zero đến Hero',
     duration: 50,
     tuition: 5400000,
     description:
-      'Xây dựng REST API chuẩn production với Repository Pattern, Interceptor, Pipe và Mongoose.',
+      'Xây dựng REST API chuẩn production với Repository Pattern, Interceptor, Pipe và kiến trúc module.',
     status: true,
+    createdAt: NOW,
+    updatedAt: NOW,
   },
   {
     id: 3,
@@ -40,6 +43,8 @@ export const DAT_SEED_COURSES = [
     description:
       'Phát triển ứng dụng SSR/SSG, tối ưu SEO và triển khai fullstack từ giao diện đến API.',
     status: true,
+    createdAt: NOW,
+    updatedAt: NOW,
   },
   {
     id: 4,
@@ -49,6 +54,8 @@ export const DAT_SEED_COURSES = [
     description:
       'Thiết kế dịch vụ phân tán với Spring Boot, Spring Data, Docker và Message Queue.',
     status: true,
+    createdAt: NOW,
+    updatedAt: NOW,
   },
   {
     id: 5,
@@ -58,6 +65,8 @@ export const DAT_SEED_COURSES = [
     description:
       'Chuẩn hóa cơ sở dữ liệu quan hệ, đánh chỉ mục, phân tích Execution Plan và transaction.',
     status: true,
+    createdAt: NOW,
+    updatedAt: NOW,
   },
   {
     id: 6,
@@ -67,6 +76,8 @@ export const DAT_SEED_COURSES = [
     description:
       'Xây dựng Design System, Wireframe, Prototype tương tác và quy trình bàn giao cho developer.',
     status: false,
+    createdAt: NOW,
+    updatedAt: NOW,
   },
   {
     id: 7,
@@ -76,37 +87,7 @@ export const DAT_SEED_COURSES = [
     description:
       'Viết test script tự động, quản lý môi trường và chạy kiểm thử hồi quy trong CI/CD.',
     status: false,
+    createdAt: NOW,
+    updatedAt: NOW,
   },
 ];
-
-@Injectable()
-export class DatabaseSeederService implements OnModuleInit {
-  private readonly logger = new Logger(DatabaseSeederService.name);
-
-  constructor(
-    @InjectModel(Center.name)
-    private readonly centerModel: Model<CenterDocument>,
-    @InjectModel(Course.name)
-    private readonly courseModel: Model<CourseDocument>,
-    @Inject(databaseConfig.KEY)
-    private readonly dbConfig: ConfigType<typeof databaseConfig>,
-  ) {}
-
-  async onModuleInit(): Promise<void> {
-    const centerCount = await this.centerModel.countDocuments().exec();
-    if (centerCount === 0) {
-      await this.centerModel.create(DAT_SEED_CENTER);
-      this.logger.log(
-        `Seeded default center info into ${this.dbConfig.dbName}.centers`,
-      );
-    }
-
-    const courseCount = await this.courseModel.countDocuments().exec();
-    if (courseCount === 0) {
-      await this.courseModel.insertMany(DAT_SEED_COURSES);
-      this.logger.log(
-        `Seeded ${DAT_SEED_COURSES.length} courses into ${this.dbConfig.dbName}.courses`,
-      );
-    }
-  }
-}

@@ -1,101 +1,69 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
-import type { CourseIdentifier } from '../../../common/pipes/parse-course-id.pipe';
-import { Course, CourseDocument } from '../schemas/course.schema';
+import { MockDatabaseService } from '../../../database/mock-database.service';
+import type { Course } from '../models/course.model';
 
 export interface CourseQueryFilter {
   status?: boolean;
-  courseNameRegex?: string;
+  keyword?: string;
 }
 
 @Injectable()
 export class CoursesRepository {
-  constructor(
-    @InjectModel(Course.name)
-    private readonly courseModel: Model<CourseDocument>,
-  ) {}
+  constructor(private readonly mockDb: MockDatabaseService) {}
 
-  private buildIdentifierQuery(
-    identifier: CourseIdentifier,
-  ): Record<string, unknown> {
-    if (identifier.kind === 'numeric') {
-      return { id: identifier.value };
-    }
-    return { _id: identifier.value };
-  }
+  findAll(filter: CourseQueryFilter = {}): Course[] {
+    let items = this.mockDb.getCourses();
 
-  findAll(filter: CourseQueryFilter = {}): Promise<CourseDocument[]> {
-    const query: Record<string, unknown> = {};
     if (filter.status !== undefined) {
-      query.status = filter.status;
+      items = items.filter((course) => course.status === filter.status);
     }
-    if (filter.courseNameRegex !== undefined) {
-      query.courseName = {
-        $regex: filter.courseNameRegex,
-        $options: 'i',
-      };
+
+    if (filter.keyword !== undefined && filter.keyword.length > 0) {
+      const needle = filter.keyword.toLowerCase();
+      items = items.filter((course) =>
+        course.courseName.toLowerCase().includes(needle),
+      );
     }
-    return this.courseModel.find(query).sort({ id: 1 }).exec();
+
+    return items.sort((a, b) => a.id - b.id);
   }
 
-  findByIdentifier(
-    identifier: CourseIdentifier,
-  ): Promise<CourseDocument | null> {
-    return this.courseModel
-      .findOne(this.buildIdentifierQuery(identifier))
-      .exec();
+  findById(id: number): Course | undefined {
+    return this.mockDb.findCourseById(id);
   }
 
-  async existsByNumericId(
-    numericId: number,
-    excludeObjectId?: Types.ObjectId,
-  ): Promise<boolean> {
-    const query: Record<string, unknown> = { id: numericId };
-    if (excludeObjectId) {
-      query._id = { $ne: excludeObjectId };
-    }
-    const found = await this.courseModel
-      .findOne(query)
-      .select('_id')
-      .lean()
-      .exec();
-    return Boolean(found);
+  existsById(id: number, excludeId?: number): boolean {
+    const existing = this.mockDb.findCourseById(id);
+    if (!existing) return false;
+    return excludeId === undefined ? true : existing.id !== excludeId;
   }
 
-  async getNextNumericId(): Promise<number> {
-    const lastCourse = await this.courseModel
-      .findOne()
-      .sort({ id: -1 })
-      .select('id')
-      .lean()
-      .exec();
-    return lastCourse ? lastCourse.id + 1 : 1;
+  getNextId(): number {
+    return this.mockDb.getNextCourseId();
   }
 
-  create(payload: Course): Promise<CourseDocument> {
-    const created = new this.courseModel(payload);
-    return created.save();
+  create(
+    payload: Pick<
+      Course,
+      'id' | 'courseName' | 'duration' | 'tuition' | 'description' | 'status'
+    >,
+  ): Course {
+    return this.mockDb.insertCourse(payload);
   }
 
-  updateByObjectId(
-    objectId: Types.ObjectId,
-    updateFields: Partial<Course>,
-  ): Promise<CourseDocument | null> {
-    return this.courseModel
-      .findByIdAndUpdate(
-        objectId,
-        { $set: updateFields },
-        { returnDocument: 'after', runValidators: true },
-      )
-      .exec();
+  updateById(
+    targetId: number,
+    updateFields: Partial<
+      Pick<
+        Course,
+        'id' | 'courseName' | 'duration' | 'tuition' | 'description' | 'status'
+      >
+    >,
+  ): Course | undefined {
+    return this.mockDb.updateCourseById(targetId, updateFields);
   }
 
-  deleteByIdentifier(
-    identifier: CourseIdentifier,
-  ): Promise<CourseDocument | null> {
-    return this.courseModel
-      .findOneAndDelete(this.buildIdentifierQuery(identifier))
-      .exec();
+  deleteById(id: number): Course | undefined {
+    return this.mockDb.deleteCourseById(id);
   }
 }

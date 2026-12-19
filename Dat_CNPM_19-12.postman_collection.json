@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "DatTech Academy - CNPM_19-12_Dat (Local MongoDB)",
-    "description": "Bo API kiem thu Dat/backend theo BTTRIENKHAIWEB.pdf (NestJS + Repository Pattern + MongoDB local)",
+    "name": "DatTech Academy - Mock Data API",
+    "description": "Bo API kiem thu Dat/backend theo BTTRIENKHAIWEB.pdf (NestJS + Repository Pattern + in-memory mock database)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

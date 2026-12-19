@@ -11,10 +11,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import {
-  type CourseIdentifier,
-  ParseCourseIdPipe,
-} from '../../common/pipes/parse-course-id.pipe';
+import { ParseCourseIdPipe } from '../../common/pipes/parse-course-id.pipe';
 import { CoursesService } from './courses.service';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { QueryCourseDto } from './dto/query-course.dto';
@@ -36,7 +33,7 @@ export class CoursesController {
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseCourseIdPipe) id: CourseIdentifier) {
+  findOne(@Param('id', ParseCourseIdPipe) id: number) {
     return this.coursesService.findOne(id);
   }
 
@@ -48,7 +45,7 @@ export class CoursesController {
 
   @Put(':id')
   update(
-    @Param('id', ParseCourseIdPipe) id: CourseIdentifier,
+    @Param('id', ParseCourseIdPipe) id: number,
     @Body() dto: UpdateCourseDto,
   ) {
     return this.coursesService.update(id, dto);
@@ -56,14 +53,14 @@ export class CoursesController {
 
   @Patch(':id')
   partialUpdate(
-    @Param('id', ParseCourseIdPipe) id: CourseIdentifier,
+    @Param('id', ParseCourseIdPipe) id: number,
     @Body() dto: UpdateCourseDto,
   ) {
     return this.coursesService.update(id, dto);
   }
 
   @Delete(':id')
-  remove(@Param('id', ParseCourseIdPipe) id: CourseIdentifier) {
+  remove(@Param('id', ParseCourseIdPipe) id: number) {
     return this.coursesService.remove(id);
   }
 }

@@ -1,24 +1,17 @@
 import { Controller, Get } from '@nestjs/common';
-import { InjectConnection } from '@nestjs/mongoose';
-import { Connection } from 'mongoose';
+import { MockDatabaseService } from '../../database/mock-database.service';
 
 @Controller('health')
 export class HealthController {
-  constructor(
-    @InjectConnection() private readonly connection: Connection,
-  ) {}
+  constructor(private readonly mockDb: MockDatabaseService) {}
 
   @Get()
   check() {
-    const isConnected = this.connection.readyState === 1;
     return {
-      status: isConnected ? 'UP' : 'DEGRADED',
-      message: isConnected
-        ? 'DatTech Academy server đang hoạt động bình thường'
-        : 'Server đang chạy nhưng mất kết nối MongoDB local',
-      database: this.connection.name,
-      host: this.connection.host,
-      dbState: isConnected ? 'connected' : 'disconnected',
+      status: 'UP',
+      message: 'DatTech Academy server đang hoạt động bình thường',
+      storage: 'in-memory-mock',
+      totalCourses: this.mockDb.getCourseCount(),
       uptimeSeconds: Math.floor(process.uptime()),
     };
   }

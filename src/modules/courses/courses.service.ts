@@ -4,23 +4,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { CourseIdentifier } from '../../common/pipes/parse-course-id.pipe';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { QueryCourseDto } from './dto/query-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
+import type { Course } from './models/course.model';
 import {
   CourseQueryFilter,
   CoursesRepository,
 } from './repositories/courses.repository';
-import { Course, CourseDocument } from './schemas/course.schema';
 
 @Injectable()
 export class CoursesService {
   constructor(private readonly coursesRepository: CoursesRepository) {}
-
-  private escapeRegex(text: string): string {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
 
   private resolveStatusFilter(query: QueryCourseDto): boolean | undefined {
     const raw = query.status ?? query.open ?? query.onlyOpen ?? query.isOpen;
@@ -41,43 +36,33 @@ export class CoursesService {
     );
   }
 
-  private handleDuplicateError(error: unknown, courseId?: number): never {
-    const err = error as { code?: number };
-    if (err?.code === 11000) {
-      throw new ConflictException(
-        `Khóa học với mã id = ${courseId ?? ''} đã tồn tại`,
-      );
-    }
-    throw error;
-  }
-
-  async findAll(query: QueryCourseDto) {
+  findAll(query: QueryCourseDto) {
     const status = this.resolveStatusFilter(query);
     const filter: CourseQueryFilter = {};
     if (status !== undefined) {
       filter.status = status;
     }
 
-    const items = await this.coursesRepository.findAll(filter);
+    const items = this.coursesRepository.findAll(filter);
     return {
       total: items.length,
       items,
     };
   }
 
-  async search(query: QueryCourseDto) {
+  search(query: QueryCourseDto) {
     const keyword = (query.name ?? query.q ?? '').trim();
     const status = this.resolveStatusFilter(query);
     const filter: CourseQueryFilter = {};
 
     if (keyword) {
-      filter.courseNameRegex = this.escapeRegex(keyword);
+      filter.keyword = keyword;
     }
     if (status !== undefined) {
       filter.status = status;
     }
 
-    const items = await this.coursesRepository.findAll(filter);
+    const items = this.coursesRepository.findAll(filter);
     if (items.length === 0) {
       return {
         keyword,
@@ -96,67 +81,54 @@ export class CoursesService {
     };
   }
 
-  async findOne(identifier: CourseIdentifier): Promise<CourseDocument> {
-    const course = await this.coursesRepository.findByIdentifier(identifier);
+  findOne(id: number): Course {
+    const course = this.coursesRepository.findById(id);
     if (!course) {
-      throw new NotFoundException(
-        `Không tìm thấy khóa học có mã id = ${identifier.raw}`,
-      );
+      throw new NotFoundException(`Không tìm thấy khóa học có mã id = ${id}`);
     }
     return course;
   }
 
-  async create(dto: CreateCourseDto): Promise<CourseDocument> {
+  create(dto: CreateCourseDto): Course {
     let courseId = dto.id;
     if (courseId === undefined) {
-      courseId = await this.coursesRepository.getNextNumericId();
-    } else {
-      const exists = await this.coursesRepository.existsByNumericId(courseId);
-      if (exists) {
-        throw new ConflictException(
-          `Khóa học với mã id = ${courseId} đã tồn tại`,
-        );
-      }
+      courseId = this.coursesRepository.getNextId();
+    } else if (this.coursesRepository.existsById(courseId)) {
+      throw new ConflictException(
+        `Khóa học với mã id = ${courseId} đã tồn tại`,
+      );
     }
 
-    try {
-      return await this.coursesRepository.create({
-        id: courseId,
-        courseName: dto.courseName.trim(),
-        duration: dto.duration,
-        tuition: dto.tuition,
-        description: dto.description.trim(),
-        status: dto.status ?? true,
-      });
-    } catch (error) {
-      this.handleDuplicateError(error, courseId);
-    }
+    return this.coursesRepository.create({
+      id: courseId,
+      courseName: dto.courseName.trim(),
+      duration: dto.duration,
+      tuition: dto.tuition,
+      description: dto.description.trim(),
+      status: dto.status ?? true,
+    });
   }
 
-  async update(
-    identifier: CourseIdentifier,
-    dto: UpdateCourseDto,
-  ): Promise<CourseDocument> {
-    const current = await this.coursesRepository.findByIdentifier(identifier);
+  update(id: number, dto: UpdateCourseDto): Course {
+    const current = this.coursesRepository.findById(id);
     if (!current) {
-      throw new NotFoundException(
-        `Không tìm thấy khóa học có mã id = ${identifier.raw}`,
-      );
+      throw new NotFoundException(`Không tìm thấy khóa học có mã id = ${id}`);
     }
 
     if (dto.id !== undefined && dto.id !== current.id) {
-      const duplicate = await this.coursesRepository.existsByNumericId(
-        dto.id,
-        current._id,
-      );
-      if (duplicate) {
+      if (this.coursesRepository.existsById(dto.id, current.id)) {
         throw new ConflictException(
           `Khóa học với mã id = ${dto.id} đã tồn tại`,
         );
       }
     }
 
-    const updateFields: Partial<Course> = {};
+    const updateFields: Partial<
+      Pick<
+        Course,
+        'id' | 'courseName' | 'duration' | 'tuition' | 'description' | 'status'
+      >
+    > = {};
     if (dto.id !== undefined) updateFields.id = dto.id;
     if (dto.courseName !== undefined) {
       updateFields.courseName = dto.courseName.trim();
@@ -172,30 +144,17 @@ export class CoursesService {
       return current;
     }
 
-    try {
-      const updated = await this.coursesRepository.updateByObjectId(
-        current._id,
-        updateFields,
-      );
-      if (!updated) {
-        throw new NotFoundException(
-          `Không tìm thấy khóa học có mã id = ${identifier.raw}`,
-        );
-      }
-      return updated;
-    } catch (error) {
-      this.handleDuplicateError(error, dto.id);
+    const updated = this.coursesRepository.updateById(current.id, updateFields);
+    if (!updated) {
+      throw new NotFoundException(`Không tìm thấy khóa học có mã id = ${id}`);
     }
+    return updated;
   }
 
-  async remove(
-    identifier: CourseIdentifier,
-  ): Promise<{ message: string; deleted: CourseDocument }> {
-    const deleted = await this.coursesRepository.deleteByIdentifier(identifier);
+  remove(id: number): { message: string; deleted: Course } {
+    const deleted = this.coursesRepository.deleteById(id);
     if (!deleted) {
-      throw new NotFoundException(
-        `Không tìm thấy khóa học có mã id = ${identifier.raw}`,
-      );
+      throw new NotFoundException(`Không tìm thấy khóa học có mã id = ${id}`);
     }
     return {
       message: 'Xóa khóa học thành công',

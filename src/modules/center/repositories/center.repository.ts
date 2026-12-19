@@ -1,29 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { Center, CenterDocument } from '../schemas/center.schema';
+import { MockDatabaseService } from '../../../database/mock-database.service';
+import type { Center } from '../models/center.model';
 
 @Injectable()
 export class CenterRepository {
-  constructor(
-    @InjectModel(Center.name)
-    private readonly centerModel: Model<CenterDocument>,
-  ) {}
+  constructor(private readonly mockDb: MockDatabaseService) {}
 
-  findPrimary(): Promise<CenterDocument | null> {
-    return this.centerModel.findOne().sort({ createdAt: 1 }).exec();
+  findPrimary(): Center {
+    return this.mockDb.getCenter();
   }
 
   updatePrimary(
-    updateFields: Partial<Center>,
-  ): Promise<CenterDocument | null> {
-    return this.centerModel
-      .findOneAndUpdate(
-        {},
-        { $set: updateFields },
-        { returnDocument: 'after', runValidators: true },
-      )
-      .sort({ createdAt: 1 })
-      .exec();
+    updateFields: Partial<Pick<Center, 'name' | 'address' | 'phone' | 'email'>>,
+  ): Center {
+    return this.mockDb.updateCenter(updateFields);
   }
 }
